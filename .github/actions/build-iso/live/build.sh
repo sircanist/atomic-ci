@@ -40,7 +40,15 @@ dnf clean all
 ### Boot
 
 # The initramfs has to be able to find and mount the squashfs in the ISO
-KERNEL="$(basename /usr/lib/modules/*)"
+# The kernel is the directory with a vmlinuz: kmods built for an older, kABI-compatible kernel
+# (like the NVIDIA kmods) leave a directory holding only their modules, linked into the image's
+# kernel via weak-updates
+mapfile -t KERNELS < <(find /usr/lib/modules -mindepth 2 -maxdepth 2 -name vmlinuz -printf '%h\n')
+if [[ "${#KERNELS[@]}" -ne 1 ]]; then
+    echo "Expected one kernel in /usr/lib/modules, found ${#KERNELS[@]}: ${KERNELS[*]}"
+    exit 1
+fi
+KERNEL="$(basename "${KERNELS[0]}")"
 DRACUT_NO_XATTR=1 dracut --force --zstd --reproducible --no-hostonly \
     --add "dmsquash-live dmsquash-live-autooverlay" \
     "/usr/lib/modules/${KERNEL}/initramfs.img" "${KERNEL}"
