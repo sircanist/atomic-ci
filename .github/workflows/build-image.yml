@@ -54,6 +54,11 @@ on:
         required: false
         type: boolean
         default: false
+      rechunk-max-layers:
+        description: "Maximum number of layers of the rechunked image (empty: rpm-ostree's default, 64)"
+        required: false
+        type: string
+        default: ""
       generate-sbom:
         description: "Generate a Software Bill of Materials (SBOM) for the image"
         required: false
@@ -115,7 +120,7 @@ on:
 
 env:
   SIGNING_ENABLED: ${{ (secrets.SIGNING_SECRET != null && secrets.SIGNING_SECRET != '') || inputs.KMS_KEY_ALIAS != '' }}
-  INTERNAL_ACTIONS_REF: v14-sircanist.1
+  INTERNAL_ACTIONS_REF: v14-sircanist.2
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref || github.run_id }}-${{ inputs.image-name }}${{ inputs.tag-suffix }}
@@ -185,6 +190,7 @@ jobs:
           image-tag: ${{ needs.generate_matrix.outputs.tag }}
           tag-suffix: ${{ inputs.tag-suffix }}
           skip-maximize-build-space: ${{ inputs.skip-maximize-build-space }}
+          rechunk-max-layers: ${{ inputs.rechunk-max-layers }}
           docs-url: ${{ inputs.docs-url }}
           changelog-snippet: ${{ inputs.changelog-snippet }}
           image-description: ${{ inputs.image-description }}
