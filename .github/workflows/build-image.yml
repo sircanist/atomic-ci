@@ -120,7 +120,7 @@ on:
 
 env:
   SIGNING_ENABLED: ${{ (secrets.SIGNING_SECRET != null && secrets.SIGNING_SECRET != '') || inputs.KMS_KEY_ALIAS != '' }}
-  INTERNAL_ACTIONS_REF: v14-sircanist.2
+  INTERNAL_ACTIONS_REF: v14-sircanist.3
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref || github.run_id }}-${{ inputs.image-name }}${{ inputs.tag-suffix }}
