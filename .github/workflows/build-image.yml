@@ -59,6 +59,11 @@ on:
         required: false
         type: string
         default: ""
+      compression-format:
+        description: "Compression of the pushed layers: gzip or zstd (empty: podman's default, gzip). Changing it changes every layer digest, so every system downloads the whole image once."
+        required: false
+        type: string
+        default: ""
       generate-sbom:
         description: "Generate a Software Bill of Materials (SBOM) for the image"
         required: false
@@ -120,7 +125,7 @@ on:
 
 env:
   SIGNING_ENABLED: ${{ (secrets.SIGNING_SECRET != null && secrets.SIGNING_SECRET != '') || inputs.KMS_KEY_ALIAS != '' }}
-  INTERNAL_ACTIONS_REF: v14-sircanist.3
+  INTERNAL_ACTIONS_REF: v14-sircanist.4
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref || github.run_id }}-${{ inputs.image-name }}${{ inputs.tag-suffix }}
@@ -191,6 +196,7 @@ jobs:
           tag-suffix: ${{ inputs.tag-suffix }}
           skip-maximize-build-space: ${{ inputs.skip-maximize-build-space }}
           rechunk-max-layers: ${{ inputs.rechunk-max-layers }}
+          compression-format: ${{ inputs.compression-format }}
           docs-url: ${{ inputs.docs-url }}
           changelog-snippet: ${{ inputs.changelog-snippet }}
           image-description: ${{ inputs.image-description }}
