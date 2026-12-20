@@ -10,6 +10,10 @@ inputs:
     description: The name to use for the uploaded SBOM artifact (without extension)
     required: false
     default: sbom
+  platform:
+    description: The platform to scan when image-ref is a multi-platform image (e.g. "amd64"), empty for the image as is
+    required: false
+    default: ""
 
 outputs:
   sbom-path:
@@ -75,6 +79,7 @@ runs:
         TMPDIR: ${{ runner.temp }}
         ARTIFACT_NAME: ${{ inputs.artifact-name }}
         IMAGE_REF: ${{ inputs.image-ref }}
+        PLATFORM: ${{ inputs.platform }}
       shell: bash
       run: |
         NAME=${ARTIFACT_NAME}
@@ -85,7 +90,11 @@ runs:
 
         OUTPUT_PATH="$(mktemp -d)/${NAME//\//_}.spdx.json"
         export SYFT_PARALLELISM=$(($(nproc)*2))
-        $SYFT_CMD "${IMAGE_REF}" --select-catalogers "rpm,+sbom-cataloger" -o spdx-json=${OUTPUT_PATH}
+        PLATFORM_ARGS=()
+        if [[ -n "${PLATFORM}" ]]; then
+          PLATFORM_ARGS=(--platform "linux/${PLATFORM}")
+        fi
+        $SYFT_CMD "${IMAGE_REF}" "${PLATFORM_ARGS[@]}" --select-catalogers "rpm,+sbom-cataloger" -o spdx-json=${OUTPUT_PATH}
         echo "OUTPUT_PATH=${OUTPUT_PATH}" >> $GITHUB_OUTPUT
 
     - name: Upload SBOM to Job Artifacts

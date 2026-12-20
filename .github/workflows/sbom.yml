@@ -1,0 +1,98 @@
+---
+# Generate the SBOMs of a pushed image, one per platform, as artifacts of the run (create-release
+# picks them up by their *.spdx.json names).
+#
+# The same as build-image.yml's generate-sbom, but as a workflow of its own: a caller's jobs wait
+# for every job of a reusable workflow, so an SBOM generated inside build-image.yml holds up
+# testing and promoting the image by the ~10 minutes syft needs to unpack it. Call this one after
+# build-image.yml (with generate-sbom: false), in parallel with the jobs that don't need the SBOMs.
+name: Generate SBOMs
+on:
+  workflow_call:
+    inputs:
+      image-ref:
+        description: "The image in the registry, without tag or digest (build-image.yml's image-ref output)"
+        required: true
+        type: string
+      digest:
+        description: "The digest of the multi-platform image (build-image.yml's digest output)"
+        required: true
+        type: string
+      platforms:
+        description: "Comma-separated list of the image's platforms (e.g. \"amd64,arm64\")"
+        required: true
+        type: string
+      image-name:
+        description: "The name of the image, used in the artifact names"
+        required: true
+        type: string
+      variant:
+        description: "The variant of the image, used in the artifact names"
+        required: false
+        type: string
+        default: ""
+      tag-suffix:
+        description: "The tag suffix given to build-image.yml, used in the artifact names"
+        required: false
+        type: string
+        default: ""
+      REGISTRY:
+        description: "The registry of the image"
+        required: true
+        type: string
+      REGISTRY_USER:
+        description: "The username for the registry"
+        required: true
+        type: string
+    secrets:
+      REGISTRY_TOKEN:
+        description: "The token for the registry"
+        required: true
+
+env:
+  INTERNAL_ACTIONS_REF: v14-sircanist.5
+
+jobs:
+  generate_matrix:
+    name: Prepare SBOMs
+    runs-on: ubuntu-26.04
+    outputs:
+      platforms: ${{ steps.set.outputs.platforms }}
+    steps:
+      - name: List platforms
+        id: set
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+        run: echo "platforms=$(jq -Rc 'split(",") | map(gsub("\\s"; "")) | map(select(length > 0))' <<< "${PLATFORMS}")" >> "$GITHUB_OUTPUT"
+
+  sbom:
+    name: Generate SBOM
+    runs-on: ubuntu-26.04
+    needs: generate_matrix
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: ${{ fromJson(needs.generate_matrix.outputs.platforms) }}
+    permissions:
+      contents: read
+      packages: read
+    env:
+      # syft pulls the image straight from the registry
+      SYFT_REGISTRY_AUTH_AUTHORITY: ${{ inputs.REGISTRY }}
+      SYFT_REGISTRY_AUTH_USERNAME: ${{ inputs.REGISTRY_USER }}
+      SYFT_REGISTRY_AUTH_PASSWORD: ${{ secrets.REGISTRY_TOKEN }}
+    steps:
+      - name: Checkout github actions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: sircanist/atomic-ci
+          ref: ${{ env.INTERNAL_ACTIONS_REF }}
+          path: github-actions
+
+      - uses: ./github-actions/.github/actions/sbom
+        name: Generate SBOM
+        with:
+          image-ref: registry:${{ inputs.image-ref }}@${{ inputs.digest }}
+          platform: ${{ matrix.platform }}
+          artifact-name: ${{ inputs.image-name }}${{ inputs.tag-suffix }}-${{ inputs.variant }}-${{ matrix.platform }}
